@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Question Paper Analysis</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; margin: 20px 0; }
+        .result { background: #f5f5f5; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .loading { color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test Question Paper Analysis</h1>
+        <p>Upload your question paper to test if the fixes are working:</p>
+        
+        <div class="upload-area">
+            <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg" />
+            <br><br>
+            <button onclick="analyzeFile()">Analyze Question Paper</button>
+        </div>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function analyzeFile() {
+            const fileInput = document.getElementById('fileInput');
+            const resultDiv = document.getElementById('result');
+            
+            if (!fileInput.files[0]) {
+                resultDiv.innerHTML = '<div class="result error">Please select a file first!</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<div class="result loading">🔄 Analyzing question paper...</div>';
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+                formData.append('analysisType', 'question-paper');
+                
+                const response = await fetch('http://localhost:5001/api/analysis/document', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const analysis = data.data.analysis.questionPaper;
+                    let html = '<div class="result success">';
+                    html += '<h3>✅ Analysis Results:</h3>';
+                    html += `<p><strong>Total Marks:</strong> ${analysis.totalMarks}</p>`;
+                    html += `<p><strong>Questions Found:</strong> ${analysis.questions.length}</p>`;
+                    html += `<p><strong>Sections Found:</strong> ${analysis.sections.length}</p>`;
+                    
+                    if (analysis.sections.length > 0) {
+                        html += '<h4>📚 Sections:</h4>';
+                        analysis.sections.forEach(s => {
+                            html += `<p>• Section ${s.name}: ${s.totalMarks} marks</p>`;
+                        });
+                    }
+                    
+                    if (analysis.questions.length > 0) {
+                        html += '<h4>📋 Questions (first 5):</h4>';
+                        analysis.questions.slice(0, 5).forEach(q => {
+                            html += `<p>• Q${q.number}: ${q.marks} marks - ${q.text.substring(0, 50)}...</p>`;
+                        });
+                    }
+                    
+                    html += '</div>';
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.innerHTML = `<div class="result error">❌ Error: ${data.message}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error">❌ Network Error: ${error.message}</div>`;
+            }
+        }
+        
+        // Auto-set token if available
+        if (!localStorage.getItem('token')) {
+            document.getElementById('result').innerHTML = '<div class="result error">⚠️ Please login first at <a href="http://localhost:5173/login">http://localhost:5173/login</a></div>';
+        }
+    </script>
+</body>
+</html>
